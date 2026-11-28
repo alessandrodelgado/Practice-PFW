@@ -618,15 +618,33 @@
     return merged;
   }
 
-  async function findExistingGist(token, username) {
+  function cleanGithubToken(raw) {
+    const token = String(raw || '').replace(/\s+/g, '');
+    if (!token) throw new Error('Pega tu GitHub Token (empieza por ghp_).');
+    if (token.startsWith('github_pat_')) {
+      throw new Error('Usaste un token Fine-grained (github_pat_). Para Gists necesitas un Token Clásico que empiece por ghp_.');
+    }
+    if (!token.startsWith('ghp_') && !token.startsWith('gho_')) {
+      throw new Error('Ese texto no parece un token de GitHub válido: debe empezar por ghp_.');
+    }
+    return token;
+  }
+
+  async function findExistingGist(rawToken, username) {
+    const token = cleanGithubToken(rawToken);
     const resp = await fetch('https://api.github.com/gists?per_page=100', {
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `token ${token}`,
         Accept: 'application/vnd.github+json'
       }
     });
     if (!resp.ok) {
-      throw new Error(`Token de GitHub inválido o sin permiso "gist" (${resp.status}).`);
+      let detail = '';
+      try {
+        const j = await resp.json();
+        detail = j.message ? ` — ${j.message}` : '';
+      } catch (_) {}
+      throw new Error(`GitHub rechazó el token (${resp.status}${detail}). Genera un token clásico nuevo con permiso "gist".`);
     }
     const gists = await resp.json();
     const exactName = username ? `codelingo-progress-${username}.json` : null;
@@ -643,8 +661,7 @@
 
   // Optional GitHub Gist Sync with auto-discovery and smart merge
   async function syncToGitHub(user, tokenOverride) {
-    const token = (tokenOverride || user.progress.githubSync?.token || '').trim();
-    if (!token) throw new Error('Ingresa tu GitHub Personal Access Token (con permiso "gist").');
+    const token = cleanGithubToken(tokenOverride || user.progress.githubSync?.token || '');
     const filename = `codelingo-progress-${user.username}.json`;
     let gistId = (user.progress.githubSync?.gistId || '').trim();
     if (!gistId) {
@@ -666,7 +683,7 @@
     const resp = await fetch(url, {
       method,
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `token ${token}`,
         Accept: 'application/vnd.github+json',
         'Content-Type': 'application/json'
       },
@@ -687,20 +704,17 @@
   }
 
   async function pullFromGitHub(user, tokenOverride, gistIdOverride) {
-    const token = (tokenOverride || user?.progress?.githubSync?.token || '').trim();
-    if (!token) {
-      throw new Error('Ingresa tu Token de GitHub (con permiso "gist") para sincronizar.');
-    }
+    const token = cleanGithubToken(tokenOverride || user?.progress?.githubSync?.token || '');
     let gistId = (gistIdOverride || user?.progress?.githubSync?.gistId || '').trim();
     if (!gistId) {
       gistId = await findExistingGist(token, user?.username);
     }
     if (!gistId) {
-      throw new Error('Aún no existe un respaldo en tu GitHub. Crea tu cuenta primero y se subirá automáticamente.');
+      throw new Error('Aún no existe un respaldo en tu GitHub. Entra primero a tu cuenta y actívalo en Perfil & Sync.');
     }
     const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `token ${token}`,
         Accept: 'application/vnd.github+json'
       }
     });
@@ -730,8 +744,9 @@
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return { synced: false, offline: true };
     }
-    const token = (tokenOverride || user?.progress?.githubSync?.token || '').trim();
-    if (!token) return { synced: false, noToken: true };
+    const rawTok = (tokenOverride || user?.progress?.githubSync?.token || '').trim();
+    if (!rawTok) return { synced: false, noToken: true };
+    const token = cleanGithubToken(rawTok);
 
     let gistId = (user.progress.githubSync?.gistId || '').trim();
     if (!gistId) {
@@ -741,7 +756,7 @@
     if (gistId) {
       try {
         const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
+          headers: { Authorization: `token ${token}`, Accept: 'application/vnd.github+json' }
         });
         if (resp.ok) {
           const data = await resp.json();
