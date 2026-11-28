@@ -56,15 +56,15 @@
       </div>
 
       <div style="margin-top: 16px; display:flex; flex-direction:column; gap:8px; align-items:center;">
-        <button id="auth-gh-restore-btn" type="button" class="btn btn-blue btn-sm btn-block">
-          ☁️ Entrar y Sincronizar con mi Token de GitHub
+        <button id="auth-magic-toggle-btn" type="button" class="btn btn-blue btn-sm btn-block">
+          🔗 Traer mi progreso con Enlace Mágico
         </button>
-        <div id="auth-gh-box" class="hidden" style="width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);">
+        <div id="auth-magic-box" class="hidden" style="width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);">
           <div class="field" style="margin-bottom:8px;">
-            <label for="auth-gh-token">Pega tu GitHub Token (permiso <code>gist</code>)</label>
-            <input id="auth-gh-token" type="password" placeholder="ghp_...">
+            <label for="auth-magic-input">Pega aquí el enlace o código copiado de tu otro dispositivo</label>
+            <input id="auth-magic-input" type="text" placeholder="https://.../#sync=...">
           </div>
-          <button id="auth-gh-go-btn" type="button" class="btn btn-primary btn-sm btn-block">Descargar mi Cuenta y Progreso</button>
+          <button id="auth-magic-go-btn" type="button" class="btn btn-primary btn-sm btn-block">Cargar mi Cuenta y Progreso</button>
         </div>
         <label class="btn btn-ghost btn-sm" style="cursor: pointer;">
           📂 Restaurar respaldo (.json)

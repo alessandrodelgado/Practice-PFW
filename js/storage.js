@@ -776,6 +776,83 @@
     return { synced: true, gistId: pushRes.gistId, syncedAt: pushRes.syncedAt, user };
   }
 
+  // 1-Click Magic Sync Link / Code (UTF-8 safe URL-safe Base64, zero tokens or servers)
+  function utf8ToBase64Url(str) {
+    let b64;
+    if (typeof Buffer !== 'undefined') {
+      b64 = Buffer.from(str, 'utf8').toString('base64');
+    } else {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      b64 = btoa(bin);
+    }
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function base64UrlToUtf8(b64url) {
+    let b64 = String(b64url || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(b64, 'base64').toString('utf8');
+    }
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function createMagicSyncCode(user) {
+    const cleanProgress = Object.assign({}, user.progress);
+    delete cleanProgress.githubSync;
+    const payload = {
+      v: 1,
+      u: user.username,
+      d: user.displayName,
+      s: user.salt,
+      h: user.passwordHash,
+      p: cleanProgress
+    };
+    return utf8ToBase64Url(JSON.stringify(payload));
+  }
+
+  function importMagicSyncCode(input) {
+    let raw = String(input || '').trim();
+    const hashMatch = raw.match(/#sync=([A-Za-z0-9_-]+)/);
+    if (hashMatch) raw = hashMatch[1];
+    if (!raw) throw new Error('Pega un enlace o código de sincronización válido.');
+
+    let parsed;
+    try {
+      parsed = JSON.parse(base64UrlToUtf8(raw));
+    } catch (_) {
+      throw new Error('El enlace o código está incompleto o dañado. Cópialo de nuevo.');
+    }
+    if (!parsed || !parsed.u || !parsed.p) {
+      throw new Error('Código de sincronización inválido.');
+    }
+
+    const existing = dbCache.users[parsed.u];
+    const incomingProgress = Object.assign(createDefaultProgress(), parsed.p);
+    const finalProgress = existing
+      ? smartMergeProgress(existing.progress, incomingProgress)
+      : incomingProgress;
+
+    const user = {
+      username: parsed.u,
+      displayName: parsed.d || parsed.u,
+      salt: parsed.s || existing?.salt || '',
+      passwordHash: parsed.h || existing?.passwordHash || '',
+      createdAt: existing?.createdAt || new Date().toISOString(),
+      progress: finalProgress
+    };
+    dbCache.users[user.username] = user;
+    LS.setItem(SESSION_KEY, user.username);
+    IDB.set(SESSION_KEY, user.username);
+    persistDB();
+    return user;
+  }
+
   function resetAllForTest() {
     dbCache = { version: 1, users: {} };
     LS.removeItem(STORAGE_KEY);
@@ -803,6 +880,8 @@
     saveUserProgress,
     exportUserBackup,
     importUserBackup,
+    createMagicSyncCode,
+    importMagicSyncCode,
     smartMergeProgress,
     syncToGitHub,
     pullFromGitHub,

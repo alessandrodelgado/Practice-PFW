@@ -106,6 +106,20 @@ test('smartMergeProgress fusiona progreso offline de celular y PC sin perder lec
   assert.ok(merged.achievements.includes('perfect_lesson'));
 });
 
+test('Enlace Mágico codifica, decodifica y combina progreso con acentos UTF-8', () => {
+  Storage.resetAllForTest();
+  const u = Storage.register('alessandro', 'clave123', 'Alessandro Niño');
+  Storage.completeLesson(u, 'html-1', 100, 30, 0, Curriculum.getTracks());
+  const code = Storage.createMagicSyncCode(u);
+  const url = `https://alessandrodelgado.github.io/Practice-PFW/#sync=${code}`;
+  Storage.resetAllForTest();
+  const restored = Storage.importMagicSyncCode(url);
+  assert.strictEqual(restored.username, 'alessandro');
+  assert.strictEqual(restored.displayName, 'Alessandro Niño');
+  assert.strictEqual(restored.progress.xp, 30);
+  assert.ok(restored.progress.completedLessons['html-1']);
+});
+
 // 2. Sandboxes
 console.log('\n2) Sandboxes Offline (JS, Python, SQL, Git, HTML/CSS)');
 

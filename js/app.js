@@ -1162,34 +1162,30 @@
       </div>
 
       <div class="card">
-        <h3>💾 Respaldo Local y Sincronización entre Móvil y PC</h3>
+        <h3>🔗 Pasar Progreso entre Celular y PC (Enlace Mágico — 1 clic)</h3>
         <p style="color:var(--text-muted);font-size:0.88rem;line-height:1.55;">
-          Tu progreso se guarda automáticamente en <strong>IndexedDB + localStorage</strong> (no se pierde al cerrar la app ni sin internet).
-          Para pasar tu progreso entre tu teléfono y tu PC, puedes usar un archivo <code>.json</code> o sincronizar gratis con un <strong>GitHub Gist privado</strong>.
+          Tu progreso se guarda automáticamente sin internet en este dispositivo.
+          Para llevarlo a tu <strong>PC o celular</strong>, toca el botón verde, mándate el enlace por WhatsApp/Telegram y ábrelo en el otro dispositivo: <strong>tu cuenta y XP se cargan y combinan solos en 1 segundo</strong>.
         </p>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-          <button id="btn-export-json" class="btn btn-blue btn-sm" type="button">⬇️ Descargar Respaldo (.json)</button>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+          <button id="btn-copy-magic-link" class="btn btn-primary" type="button">🔗 Copiar Enlace con mi Progreso</button>
+          ${typeof navigator !== 'undefined' && navigator.share ? '<button id="btn-share-magic-link" class="btn btn-blue btn-sm" type="button">📤 Enviar por WhatsApp / Compartir</button>' : ''}
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:14px;">
+          <div class="field" style="margin-bottom:8px;">
+            <label for="profile-magic-input">¿Traes un enlace desde otro dispositivo? Pégalo aquí para combinarlo:</label>
+            <input id="profile-magic-input" type="text" placeholder="https://.../#sync=...">
+          </div>
+          <button id="btn-apply-magic-link" class="btn btn-blue btn-sm" type="button">✨ Combinar Progreso</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="btn-export-json" class="btn btn-ghost btn-sm" type="button">⬇️ Descargar Respaldo (.json)</button>
           <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
             ⬆️ Importar Respaldo (.json)
             <input id="profile-import-file" type="file" accept=".json" class="hidden">
           </label>
-        </div>
-
-        <div style="border-top:1px solid var(--border);padding-top:14px;">
-          <h4 style="margin:0 0 6px;">☁️ Auto-Sync entre Celular y PC (con tu GitHub)</h4>
-          <p style="color:var(--text-muted);font-size:0.84rem;margin:0 0 10px;line-height:1.5;">
-            Crea tu token en 1 clic aquí:
-            <a href="https://github.com/settings/tokens/new?scopes=gist&description=CodeLingo-Sync" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-weight:700;">Generar GitHub Token (permiso gist)</a>,
-            pégalo abajo y pulsa <strong>Activar Auto-Sync</strong>. La app sincronizará sola al abrirse y al completar cada lección (sin copiar IDs).
-          </p>
-          <div class="field">
-            <label for="gh-token">GitHub Personal Access Token (permiso <code>gist</code>)</label>
-            <input id="gh-token" type="password" value="${escapeHtml(p.githubSync?.token || '')}" placeholder="ghp_...">
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button id="btn-gh-sync-now" class="btn btn-primary btn-sm" type="button">☁️ Activar / Sincronizar Ahora</button>
-          </div>
-          ${p.githubSync?.lastSynced ? `<div style="font-size:0.78rem;color:var(--green);margin-top:8px;">✅ Auto-Sync activo · Última sincronización: ${new Date(p.githubSync.lastSynced).toLocaleString()}</div>` : ''}
         </div>
       </div>
     `;
@@ -1236,19 +1232,46 @@
       handleBackupFileImport(e.target.files?.[0]);
     });
 
-    $('btn-gh-sync-now').addEventListener('click', async () => {
-      const btn = $('btn-gh-sync-now');
-      btn.disabled = true;
-      btn.textContent = '⏳ Sincronizando...';
+    function buildMagicUrl() {
+      const code = Storage.createMagicSyncCode(u);
+      const base = location.href.split('#')[0];
+      return `${base}#sync=${code}`;
+    }
+
+    $('btn-copy-magic-link').addEventListener('click', async () => {
+      const url = buildMagicUrl();
       try {
-        await Storage.autoSyncWithGitHub(u, $('gh-token').value);
-        showToast('☁️ ¡Auto-Sync activado y progreso sincronizado!');
+        await navigator.clipboard.writeText(url);
+        showToast('🔗 ¡Enlace copiado! Mándatelo por WhatsApp y ábrelo en tu otro dispositivo.');
+      } catch (_) {
+        window.prompt('Copia este enlace y ábrelo en tu otro dispositivo:', url);
+      }
+    });
+
+    const shareBtn = $('btn-share-magic-link');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        const url = buildMagicUrl();
+        try {
+          await navigator.share({
+            title: 'Mi progreso de CodeLingo',
+            text: `Progreso de ${u.displayName} (${p.xp} XP) en CodeLingo:`,
+            url
+          });
+        } catch (_) {}
+      });
+    }
+
+    $('btn-apply-magic-link').addEventListener('click', () => {
+      try {
+        const merged = Storage.importMagicSyncCode($('profile-magic-input').value);
+        state.user = merged;
+        Audio.complete();
+        showToast(`✨ ¡Progreso combinado! Ahora tienes ⚡ ${merged.progress.xp} XP.`);
         updateTopbarStats();
         renderProfileView();
       } catch (err) {
         showToast('❌ ' + err.message);
-        btn.disabled = false;
-        btn.textContent = '☁️ Activar / Sincronizar Ahora';
       }
     });
   }
@@ -1288,17 +1311,16 @@
     $('tab-login').addEventListener('click', () => setAuthMode('login'));
     $('tab-register').addEventListener('click', () => setAuthMode('register'));
     $('auth-import-file').addEventListener('change', (e) => handleBackupFileImport(e.target.files?.[0]));
-    $('auth-gh-restore-btn').addEventListener('click', () => {
-      $('auth-gh-box').classList.toggle('hidden');
+    $('auth-magic-toggle-btn').addEventListener('click', () => {
+      $('auth-magic-box').classList.toggle('hidden');
     });
-    $('auth-gh-go-btn').addEventListener('click', async () => {
-      const token = $('auth-gh-token').value.trim();
+    $('auth-magic-go-btn').addEventListener('click', () => {
       const errBox = $('auth-error');
       errBox.classList.add('hidden');
       try {
-        const restored = await Storage.pullFromGitHub(null, token);
+        const restored = Storage.importMagicSyncCode($('auth-magic-input').value);
         Audio.complete();
-        showToast(`☁️ ¡Bienvenido de vuelta, ${restored.displayName}!`);
+        showToast(`✨ ¡Progreso de ${restored.displayName} cargado (⚡ ${restored.progress.xp} XP)!`);
         enterApp(restored);
       } catch (err) {
         errBox.textContent = err.message;
@@ -1341,6 +1363,22 @@
     $('lesson-close-btn').addEventListener('click', () => {
       closeLessonOverlay();
     });
+
+    // Auto-import if opened via Magic Sync Link (#sync=...)
+    if (location.hash && location.hash.startsWith('#sync=')) {
+      try {
+        const synced = Storage.importMagicSyncCode(location.hash);
+        if (history && history.replaceState) {
+          history.replaceState(null, '', location.pathname + location.search);
+        }
+        Audio.complete();
+        enterApp(synced);
+        showToast(`✨ ¡Progreso sincronizado! Bienvenido, ${synced.displayName} (⚡ ${synced.progress.xp} XP).`);
+        return;
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      }
+    }
 
     // Auto-login if session exists
     const current = Storage.getCurrentUser();
