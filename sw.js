@@ -1,4 +1,4 @@
-const CACHE_NAME = 'codelingo-v1.2.0';
+const CACHE_NAME = 'codelingo-v1.2.1';
 const ASSETS = [
   './',
   './index.html',
@@ -40,18 +40,16 @@ self.addEventListener('fetch', (event) => {
   // Let GitHub API calls bypass cache
   if (url.hostname === 'api.github.com') return;
 
+  // Network-first when online (so updates appear immediately), instant cache fallback offline
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

@@ -68,7 +68,7 @@
     const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
     const el = $('offline-indicator');
     const side = $('sidebar-offline-status');
-    if (el) el.textContent = online ? '🟢 En línea · Offline listo' : '✈️ Modo Sin Conexión';
+    if (el) el.textContent = online ? '🟢 Online' : '✈️ Offline';
     if (side) side.textContent = online ? '🟢 En línea · Caché offline activa' : '✈️ Trabajando 100% sin conexión';
   }
 
