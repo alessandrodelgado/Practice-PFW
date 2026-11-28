@@ -1,0 +1,27 @@
+{
+  "name": "CodeLingo — Aprende Programación Jugando",
+  "short_name": "CodeLingo",
+  "description": "Juego educativo estilo Duolingo para aprender HTML, CSS, JavaScript, Python, SQL, Git y Buenas Prácticas desde cero hasta avanzado, 100% offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#58cc02",
+  "lang": "es",
+  "categories": ["education", "developer", "games"],
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

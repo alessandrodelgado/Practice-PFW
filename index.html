@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#58cc02">
+  <meta name="description" content="CodeLingo: aprende HTML, CSS, JavaScript, Python, SQL, Git y Buenas Prácticas jugando estilo Duolingo, 100% offline.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CodeLingo">
+  <title>CodeLingo — Aprende Programación Jugando</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="apple-touch-icon" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <!-- Toast notifications -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- AUTH SCREEN -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="./assets/icon.svg" alt="CodeLingo Logo">
+        <h1>CodeLingo</h1>
+        <p>Domina HTML, CSS, JS, Python, SQL, Git y Clean Code jugando — 100% offline.</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button" role="tab">Iniciar Sesión</button>
+        <button id="tab-register" class="auth-tab" type="button" role="tab">Crear Cuenta</button>
+      </div>
+
+      <div id="auth-error" class="auth-error hidden" role="alert"></div>
+
+      <form id="auth-form">
+        <div id="field-display-name" class="field hidden">
+          <label for="input-display-name">Tu nombre</label>
+          <input id="input-display-name" type="text" placeholder="Ej. Alessandro" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="input-username">Usuario</label>
+          <input id="input-username" type="text" required placeholder="ej. alessandro" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="input-password">Contraseña</label>
+          <input id="input-password" type="password" required placeholder="Mínimo 4 caracteres" autocomplete="current-password">
+        </div>
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-block">Entrar y Seguir Aprendiendo</button>
+      </form>
+
+      <div id="saved-accounts" class="saved-accounts hidden">
+        <div class="saved-accounts-title">Cuentas guardadas en este dispositivo:</div>
+        <div id="saved-accounts-list" class="account-pill-list"></div>
+      </div>
+
+      <div style="margin-top: 16px; text-align: center;">
+        <label class="btn btn-ghost btn-sm" style="cursor: pointer;">
+          📂 Restaurar respaldo (.json)
+          <input id="auth-import-file" type="file" accept=".json" class="hidden">
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="sidebar-logo">
+        <img src="./assets/icon.svg" alt="CodeLingo">
+        <span>CodeLingo</span>
+      </div>
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <button class="nav-item active" data-view="learn"><span class="nav-icon">🗺️</span><span>Aprender</span></button>
+        <button class="nav-item" data-view="review"><span class="nav-icon">🧠</span><span>Repasar</span><span class="nav-badge hidden" id="side-review-badge">0</span></button>
+        <button class="nav-item" data-view="docs"><span class="nav-icon">📚</span><span>Docs</span></button>
+        <button class="nav-item" data-view="sandbox"><span class="nav-icon">💻</span><span>Laboratorio</span></button>
+        <button class="nav-item" data-view="profile"><span class="nav-icon">👤</span><span>Perfil & Sync</span></button>
+      </nav>
+      <div style="padding-top:12px;border-top:1px solid var(--border);font-size:0.78rem;color:var(--text-muted);">
+        <div id="sidebar-offline-status">🟢 Listo 100% offline</div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <img src="./assets/icon.svg" alt="CodeLingo">
+          <span>CodeLingo</span>
+        </div>
+        <span id="offline-indicator" class="offline-badge">Offline listo</span>
+        <div class="stat-pills">
+          <div class="stat-pill streak" title="Racha diaria">🔥 <span id="stat-streak">0</span></div>
+          <div class="stat-pill xp" title="Experiencia total">⚡ <span id="stat-xp">0</span></div>
+          <button id="stat-hearts-btn" class="stat-pill hearts" type="button" title="Vidas (toca para recuperar practicando)">❤️ <span id="stat-hearts">5</span></button>
+        </div>
+      </header>
+
+      <main id="page-content" class="page-content"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Navegación móvil">
+      <button class="nav-item active" data-view="learn"><span class="nav-icon">🗺️</span><span>Aprender</span></button>
+      <button class="nav-item" data-view="review"><span class="nav-icon">🧠</span><span>Repasar</span><span class="nav-badge hidden" id="mob-review-badge">0</span></button>
+      <button class="nav-item" data-view="docs"><span class="nav-icon">📚</span><span>Docs</span></button>
+      <button class="nav-item" data-view="sandbox"><span class="nav-icon">💻</span><span>Lab</span></button>
+      <button class="nav-item" data-view="profile"><span class="nav-icon">👤</span><span>Perfil</span></button>
+    </nav>
+  </div>
+
+  <!-- FULLSCREEN LESSON / REVIEW OVERLAY -->
+  <div id="lesson-overlay" class="lesson-overlay hidden" role="dialog" aria-modal="true">
+    <div class="lesson-header">
+      <button id="lesson-close-btn" class="lesson-close" type="button" aria-label="Salir de la lección">✕</button>
+      <div class="lesson-progress">
+        <div id="lesson-progress-fill" class="lesson-progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="stat-pill hearts" style="padding:4px 9px;">❤️ <span id="lesson-hearts">5</span></div>
+    </div>
+    <div id="lesson-body" class="lesson-body"></div>
+    <div id="lesson-footer" class="lesson-footer">
+      <div id="lesson-footer-inner" class="lesson-footer-inner"></div>
+    </div>
+  </div>
+
+  <!-- Core Scripts (Order matters; works both over HTTPS/GitHub Pages AND file://!) -->
+  <script src="./js/storage.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/sandbox.js"></script>
+  <script src="./js/curriculum/html.js"></script>
+  <script src="./js/curriculum/css.js"></script>
+  <script src="./js/curriculum/javascript.js"></script>
+  <script src="./js/curriculum/python.js"></script>
+  <script src="./js/curriculum/sql.js"></script>
+  <script src="./js/curriculum/git.js"></script>
+  <script src="./js/curriculum/bestpractices.js"></script>
+  <script src="./js/curriculum/index.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "codelingo-practice-pfw",
+  "version": "1.0.0",
+  "description": "Juego educativo estilo Duolingo para aprender HTML, CSS, JavaScript, Python, SQL, Git y Buenas Prácticas desde cero hasta avanzado, 100% offline.",
+  "scripts": {
+    "start": "node scripts/dev-server.js",
+    "test": "node tests/run-tests.js"
+  },
+  "keywords": ["duolingo", "programming", "pwa", "offline", "html", "css", "javascript", "python", "sql", "git"],
+  "author": "alessandrodelgado",
+  "license": "MIT"
+}

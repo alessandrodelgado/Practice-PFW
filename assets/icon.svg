@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#58cc02"/>
+      <stop offset="100%" stop-color="#3ca600"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Mascot head / friendly robot-owl -->
+  <rect x="86" y="110" width="340" height="292" rx="76" fill="url(#screen)" stroke="#ffffff" stroke-width="14"/>
+  <!-- Antenna / ears -->
+  <circle cx="152" cy="96" r="24" fill="#ffc800" stroke="#ffffff" stroke-width="8"/>
+  <circle cx="360" cy="96" r="24" fill="#1cb0f6" stroke="#ffffff" stroke-width="8"/>
+  <!-- Eyes -->
+  <circle cx="192" cy="232" r="42" fill="#ffffff"/>
+  <circle cx="320" cy="232" r="42" fill="#ffffff"/>
+  <circle cx="200" cy="232" r="20" fill="#0f172a"/>
+  <circle cx="328" cy="232" r="20" fill="#0f172a"/>
+  <circle cx="208" cy="222" r="7" fill="#ffffff"/>
+  <circle cx="336" cy="222" r="7" fill="#ffffff"/>
+  <!-- Code mouth </> -->
+  <text x="256" y="346" text-anchor="middle" font-family="monospace" font-weight="900" font-size="76" fill="#58cc02">&lt;/&gt;</text>
+</svg>
