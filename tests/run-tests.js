@@ -71,6 +71,41 @@ test('Exportar e importar respaldo JSON conserva todo el progreso', () => {
   assert.ok(restored.progress.completedLessons['html-1']);
 });
 
+test('smartMergeProgress fusiona progreso offline de celular y PC sin perder lecciones', () => {
+  const phone = {
+    xp: 60,
+    streak: 2,
+    longestStreak: 2,
+    lastActiveDate: '2026-11-28',
+    completedLessons: { 'html-1': { stars: 2, bestScore: 80, attempts: 1, completedAt: '2026-11-28T01:00:00Z' } },
+    achievements: ['first_lesson'],
+    bookmarks: ['html-1:doc:0'],
+    srs: {},
+    stats: { totalCorrect: 5, totalWrong: 1, codeChallengesSolved: 1, reviewsCompleted: 0, lessonsPerfect: 0 }
+  };
+  const pc = {
+    xp: 80,
+    streak: 3,
+    longestStreak: 3,
+    lastActiveDate: '2026-11-28',
+    completedLessons: {
+      'html-1': { stars: 3, bestScore: 100, attempts: 2, completedAt: '2026-11-28T02:00:00Z' },
+      'css-1': { stars: 3, bestScore: 100, attempts: 1, completedAt: '2026-11-28T02:30:00Z' }
+    },
+    achievements: ['first_lesson', 'perfect_lesson'],
+    bookmarks: ['css-1:doc:0'],
+    srs: {},
+    stats: { totalCorrect: 8, totalWrong: 0, codeChallengesSolved: 2, reviewsCompleted: 1, lessonsPerfect: 2 }
+  };
+  const merged = Storage.smartMergeProgress(phone, pc);
+  assert.strictEqual(merged.xp, 80);
+  assert.strictEqual(merged.streak, 3);
+  assert.strictEqual(merged.completedLessons['html-1'].stars, 3);
+  assert.ok(merged.completedLessons['css-1']);
+  assert.strictEqual(merged.bookmarks.length, 2);
+  assert.ok(merged.achievements.includes('perfect_lesson'));
+});
+
 // 2. Sandboxes
 console.log('\n2) Sandboxes Offline (JS, Python, SQL, Git, HTML/CSS)');
 

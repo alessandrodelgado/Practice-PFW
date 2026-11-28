@@ -552,11 +552,105 @@
     return u;
   }
 
-  // Optional GitHub Gist Sync so progress syncs across mobile & PC using user's own GitHub account
+  // Smart conflict-free merge so offline study on Phone + PC never loses progress
+  function smartMergeProgress(localP, remoteP) {
+    if (!remoteP) return localP;
+    if (!localP) return remoteP;
+    const merged = Object.assign(createDefaultProgress(), localP);
+    merged.xp = Math.max(localP.xp || 0, remoteP.xp || 0);
+    merged.longestStreak = Math.max(localP.longestStreak || 0, remoteP.longestStreak || 0);
+
+    if ((remoteP.lastActiveDate || '') > (localP.lastActiveDate || '')) {
+      merged.lastActiveDate = remoteP.lastActiveDate;
+      merged.streak = remoteP.streak || 0;
+    } else if (remoteP.lastActiveDate === localP.lastActiveDate) {
+      merged.streak = Math.max(localP.streak || 0, remoteP.streak || 0);
+    }
+
+    const today = todayStr();
+    const localToday = localP.todayDate === today ? localP.todayXp || 0 : 0;
+    const remoteToday = remoteP.todayDate === today ? remoteP.todayXp || 0 : 0;
+    merged.todayDate = today;
+    merged.todayXp = Math.max(localToday, remoteToday);
+
+    // Union of completed lessons keeping best stars & best score
+    merged.completedLessons = Object.assign({}, localP.completedLessons || {});
+    for (const [lid, rVal] of Object.entries(remoteP.completedLessons || {})) {
+      const lVal = merged.completedLessons[lid];
+      if (!lVal) {
+        merged.completedLessons[lid] = rVal;
+      } else {
+        merged.completedLessons[lid] = {
+          stars: Math.max(lVal.stars || 0, rVal.stars || 0),
+          bestScore: Math.max(lVal.bestScore || 0, rVal.bestScore || 0),
+          attempts: Math.max(lVal.attempts || 0, rVal.attempts || 0),
+          completedAt: (rVal.completedAt || '') > (lVal.completedAt || '') ? rVal.completedAt : lVal.completedAt
+        };
+      }
+    }
+
+    // Union of achievements & bookmarks
+    merged.achievements = Array.from(new Set([...(localP.achievements || []), ...(remoteP.achievements || [])]));
+    merged.bookmarks = Array.from(new Set([...(localP.bookmarks || []), ...(remoteP.bookmarks || [])]));
+
+    // Merge SRS keeping most recently practiced state per card
+    merged.srs = Object.assign({}, localP.srs || {});
+    for (const [k, rCard] of Object.entries(remoteP.srs || {})) {
+      const lCard = merged.srs[k];
+      if (!lCard || (rCard.lastPracticed || 0) > (lCard.lastPracticed || 0)) {
+        merged.srs[k] = rCard;
+      }
+    }
+
+    // Stats max
+    const ls = localP.stats || {};
+    const rs = remoteP.stats || {};
+    merged.stats = {
+      totalCorrect: Math.max(ls.totalCorrect || 0, rs.totalCorrect || 0),
+      totalWrong: Math.max(ls.totalWrong || 0, rs.totalWrong || 0),
+      codeChallengesSolved: Math.max(ls.codeChallengesSolved || 0, rs.codeChallengesSolved || 0),
+      reviewsCompleted: Math.max(ls.reviewsCompleted || 0, rs.reviewsCompleted || 0),
+      lessonsPerfect: Math.max(ls.lessonsPerfect || 0, rs.lessonsPerfect || 0)
+    };
+
+    merged.hearts = Math.max(localP.hearts ?? 5, remoteP.hearts ?? 5);
+    merged.updatedAt = Math.max(localP.updatedAt || 0, remoteP.updatedAt || 0, Date.now());
+    return merged;
+  }
+
+  async function findExistingGist(token, username) {
+    const resp = await fetch('https://api.github.com/gists?per_page=100', {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+    if (!resp.ok) {
+      throw new Error(`Token de GitHub inválido o sin permiso "gist" (${resp.status}).`);
+    }
+    const gists = await resp.json();
+    const exactName = username ? `codelingo-progress-${username}.json` : null;
+    for (const g of gists) {
+      const files = Object.keys(g.files || {});
+      if (exactName && files.includes(exactName)) return g.id;
+    }
+    for (const g of gists) {
+      const files = Object.keys(g.files || {});
+      if (files.some((f) => f.startsWith('codelingo-progress-'))) return g.id;
+    }
+    return '';
+  }
+
+  // Optional GitHub Gist Sync with auto-discovery and smart merge
   async function syncToGitHub(user, tokenOverride) {
     const token = (tokenOverride || user.progress.githubSync?.token || '').trim();
-    if (!token) throw new Error('Ingresa un GitHub Personal Access Token (con permiso "gist").');
+    if (!token) throw new Error('Ingresa tu GitHub Personal Access Token (con permiso "gist").');
     const filename = `codelingo-progress-${user.username}.json`;
+    let gistId = (user.progress.githubSync?.gistId || '').trim();
+    if (!gistId) {
+      gistId = await findExistingGist(token, user.username);
+    }
+
     const payload = {
       description: `CodeLingo Progress Backup (${user.username})`,
       public: false,
@@ -564,7 +658,6 @@
         [filename]: { content: exportUserBackup(user) }
       }
     };
-    const gistId = user.progress.githubSync?.gistId || '';
     const url = gistId
       ? `https://api.github.com/gists/${gistId}`
       : 'https://api.github.com/gists';
@@ -594,10 +687,16 @@
   }
 
   async function pullFromGitHub(user, tokenOverride, gistIdOverride) {
-    const token = (tokenOverride || user.progress.githubSync?.token || '').trim();
-    const gistId = (gistIdOverride || user.progress.githubSync?.gistId || '').trim();
-    if (!token || !gistId) {
-      throw new Error('Necesitas tu Token de GitHub y el ID del Gist para descargar tu progreso.');
+    const token = (tokenOverride || user?.progress?.githubSync?.token || '').trim();
+    if (!token) {
+      throw new Error('Ingresa tu Token de GitHub (con permiso "gist") para sincronizar.');
+    }
+    let gistId = (gistIdOverride || user?.progress?.githubSync?.gistId || '').trim();
+    if (!gistId) {
+      gistId = await findExistingGist(token, user?.username);
+    }
+    if (!gistId) {
+      throw new Error('Aún no existe un respaldo en tu GitHub. Crea tu cuenta primero y se subirá automáticamente.');
     }
     const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
       headers: {
@@ -606,7 +705,7 @@
       }
     });
     if (!resp.ok) {
-      throw new Error(`No se pudo descargar el Gist (${resp.status}). Verifica el Token y Gist ID.`);
+      throw new Error(`No se pudo descargar el Gist (${resp.status}). Verifica el Token.`);
     }
     const data = await resp.json();
     const fileEntry = Object.values(data.files || {}).find((f) => f.filename.startsWith('codelingo-progress-'));
@@ -614,6 +713,9 @@
       throw new Error('El Gist no contiene un respaldo válido de CodeLingo.');
     }
     const imported = importUserBackup(fileEntry.content);
+    if (user && user.username === imported.username) {
+      imported.progress = smartMergeProgress(user.progress, imported.progress);
+    }
     imported.progress.githubSync = {
       token,
       gistId,
@@ -621,6 +723,42 @@
     };
     saveUserProgress(imported);
     return imported;
+  }
+
+  // Automatic silent two-way sync (pull + merge + push) when online & token configured
+  async function autoSyncWithGitHub(user, tokenOverride) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { synced: false, offline: true };
+    }
+    const token = (tokenOverride || user?.progress?.githubSync?.token || '').trim();
+    if (!token) return { synced: false, noToken: true };
+
+    let gistId = (user.progress.githubSync?.gistId || '').trim();
+    if (!gistId) {
+      gistId = await findExistingGist(token, user.username);
+    }
+
+    if (gistId) {
+      try {
+        const resp = await fetch(`https://api.github.com/gists/${gistId}`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          const fileEntry = Object.values(data.files || {}).find((f) => f.filename.startsWith('codelingo-progress-'));
+          if (fileEntry && fileEntry.content) {
+            const parsed = JSON.parse(fileEntry.content);
+            if (parsed?.user?.progress) {
+              user.progress = smartMergeProgress(user.progress, parsed.user.progress);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    user.progress.githubSync = Object.assign({}, user.progress.githubSync || {}, { token, gistId });
+    const pushRes = await syncToGitHub(user, token);
+    return { synced: true, gistId: pushRes.gistId, syncedAt: pushRes.syncedAt, user };
   }
 
   function resetAllForTest() {
@@ -650,8 +788,10 @@
     saveUserProgress,
     exportUserBackup,
     importUserBackup,
+    smartMergeProgress,
     syncToGitHub,
     pullFromGitHub,
+    autoSyncWithGitHub,
     resetAllForTest
   };
 

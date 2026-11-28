@@ -55,7 +55,17 @@
         <div id="saved-accounts-list" class="account-pill-list"></div>
       </div>
 
-      <div style="margin-top: 16px; text-align: center;">
+      <div style="margin-top: 16px; display:flex; flex-direction:column; gap:8px; align-items:center;">
+        <button id="auth-gh-restore-btn" type="button" class="btn btn-blue btn-sm btn-block">
+          ☁️ Entrar y Sincronizar con mi Token de GitHub
+        </button>
+        <div id="auth-gh-box" class="hidden" style="width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);">
+          <div class="field" style="margin-bottom:8px;">
+            <label for="auth-gh-token">Pega tu GitHub Token (permiso <code>gist</code>)</label>
+            <input id="auth-gh-token" type="password" placeholder="ghp_...">
+          </div>
+          <button id="auth-gh-go-btn" type="button" class="btn btn-primary btn-sm btn-block">Descargar mi Cuenta y Progreso</button>
+        </div>
         <label class="btn btn-ghost btn-sm" style="cursor: pointer;">
           📂 Restaurar respaldo (.json)
           <input id="auth-import-file" type="file" accept=".json" class="hidden">

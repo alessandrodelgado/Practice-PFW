@@ -124,6 +124,31 @@
     $('app-shell').classList.remove('hidden');
     updateTopbarStats();
     navigateTo(state.view || 'learn');
+    triggerBackgroundSync(false);
+  }
+
+  let syncInFlight = false;
+  async function triggerBackgroundSync(notifyOnSuccess) {
+    if (!state.user || syncInFlight) return;
+    if (!state.user.progress.githubSync?.token) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    syncInFlight = true;
+    const badge = $('offline-indicator');
+    if (badge) badge.textContent = '☁️ Sincronizando...';
+    try {
+      const res = await Storage.autoSyncWithGitHub(state.user);
+      if (res.synced) {
+        updateTopbarStats();
+        if (state.view === 'learn') renderLearnView();
+        else if (state.view === 'profile') renderProfileView();
+        if (badge) badge.textContent = '☁️ Sincronizado · Offline listo';
+        if (notifyOnSuccess) showToast('☁️ Progreso sincronizado con tu GitHub');
+      }
+    } catch (_) {
+      updateOfflineBadge();
+    } finally {
+      syncInFlight = false;
+    }
   }
 
   function updateTopbarStats() {
@@ -842,6 +867,7 @@
       closeLessonOverlay();
       navigateTo(s.mode === 'review' ? 'review' : 'learn');
     });
+    triggerBackgroundSync(false);
   }
 
   function closeLessonOverlay() {
@@ -1150,20 +1176,20 @@
         </div>
 
         <div style="border-top:1px solid var(--border);padding-top:14px;">
-          <h4 style="margin:0 0 8px;">☁️ Sincronización Opcional con GitHub Gist</h4>
+          <h4 style="margin:0 0 6px;">☁️ Auto-Sync entre Celular y PC (con tu GitHub)</h4>
+          <p style="color:var(--text-muted);font-size:0.84rem;margin:0 0 10px;line-height:1.5;">
+            Crea tu token en 1 clic aquí:
+            <a href="https://github.com/settings/tokens/new?scopes=gist&description=CodeLingo-Sync" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-weight:700;">Generar GitHub Token (permiso gist)</a>,
+            pégalo abajo y pulsa <strong>Activar Auto-Sync</strong>. La app sincronizará sola al abrirse y al completar cada lección (sin copiar IDs).
+          </p>
           <div class="field">
-            <label for="gh-token">GitHub Personal Access Token (solo permiso <code>gist</code>)</label>
+            <label for="gh-token">GitHub Personal Access Token (permiso <code>gist</code>)</label>
             <input id="gh-token" type="password" value="${escapeHtml(p.githubSync?.token || '')}" placeholder="ghp_...">
           </div>
-          <div class="field">
-            <label for="gh-gist-id">ID del Gist (se crea automáticamente al subir por primera vez)</label>
-            <input id="gh-gist-id" type="text" value="${escapeHtml(p.githubSync?.gistId || '')}" placeholder="Déjalo vacío la primera vez">
-          </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button id="btn-gh-push" class="btn btn-primary btn-sm" type="button">☁️ Subir Progreso a GitHub</button>
-            <button id="btn-gh-pull" class="btn btn-ghost btn-sm" type="button">⬇️ Descargar Progreso de GitHub</button>
+            <button id="btn-gh-sync-now" class="btn btn-primary btn-sm" type="button">☁️ Activar / Sincronizar Ahora</button>
           </div>
-          ${p.githubSync?.lastSynced ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Última sincronización: ${new Date(p.githubSync.lastSynced).toLocaleString()}</div>` : ''}
+          ${p.githubSync?.lastSynced ? `<div style="font-size:0.78rem;color:var(--green);margin-top:8px;">✅ Auto-Sync activo · Última sincronización: ${new Date(p.githubSync.lastSynced).toLocaleString()}</div>` : ''}
         </div>
       </div>
     `;
@@ -1210,25 +1236,19 @@
       handleBackupFileImport(e.target.files?.[0]);
     });
 
-    $('btn-gh-push').addEventListener('click', async () => {
+    $('btn-gh-sync-now').addEventListener('click', async () => {
+      const btn = $('btn-gh-sync-now');
+      btn.disabled = true;
+      btn.textContent = '⏳ Sincronizando...';
       try {
-        const res = await Storage.syncToGitHub(u, $('gh-token').value);
-        showToast('☁️ ¡Progreso guardado en tu GitHub Gist privado!');
-        renderProfileView();
-      } catch (err) {
-        showToast('❌ ' + err.message);
-      }
-    });
-
-    $('btn-gh-pull').addEventListener('click', async () => {
-      try {
-        const imported = await Storage.pullFromGitHub(u, $('gh-token').value, $('gh-gist-id').value);
-        state.user = imported;
-        showToast('⬇️ ¡Progreso restaurado desde GitHub!');
+        await Storage.autoSyncWithGitHub(u, $('gh-token').value);
+        showToast('☁️ ¡Auto-Sync activado y progreso sincronizado!');
         updateTopbarStats();
         renderProfileView();
       } catch (err) {
         showToast('❌ ' + err.message);
+        btn.disabled = false;
+        btn.textContent = '☁️ Activar / Sincronizar Ahora';
       }
     });
   }
@@ -1257,7 +1277,10 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    window.addEventListener('online', updateOfflineBadge);
+    window.addEventListener('online', () => {
+      updateOfflineBadge();
+      triggerBackgroundSync(true);
+    });
     window.addEventListener('offline', updateOfflineBadge);
     updateOfflineBadge();
 
@@ -1265,6 +1288,23 @@
     $('tab-login').addEventListener('click', () => setAuthMode('login'));
     $('tab-register').addEventListener('click', () => setAuthMode('register'));
     $('auth-import-file').addEventListener('change', (e) => handleBackupFileImport(e.target.files?.[0]));
+    $('auth-gh-restore-btn').addEventListener('click', () => {
+      $('auth-gh-box').classList.toggle('hidden');
+    });
+    $('auth-gh-go-btn').addEventListener('click', async () => {
+      const token = $('auth-gh-token').value.trim();
+      const errBox = $('auth-error');
+      errBox.classList.add('hidden');
+      try {
+        const restored = await Storage.pullFromGitHub(null, token);
+        Audio.complete();
+        showToast(`☁️ ¡Bienvenido de vuelta, ${restored.displayName}!`);
+        enterApp(restored);
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
 
     $('auth-form').addEventListener('submit', (e) => {
       e.preventDefault();
